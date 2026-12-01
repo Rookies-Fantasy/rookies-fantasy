@@ -17,7 +17,7 @@ Rookies Fantasy is a fantasy basketball mobile app built around accessible weekl
 
 ## Conventions
 
-- Branch: `{type}/eng-{ticket}-{description}` (types: feature, bugfix, docs)
+- Branch: `{type}/eng-{ticket}-{description}` (types: feature, bugfix, chore)
 - Commit messages: `ENG-XXX: <commit message>` (for example, `ENG-62: Add weekly acquisitions`)
 - PRs: follow `.github/pull_request_template.md`
 
