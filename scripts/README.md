@@ -18,6 +18,8 @@ The launcher builds Functions, starts the Firebase emulators, seeds a matchup,
 and starts Expo. See the [emulator guide](emulator/README.md) for prerequisites,
 other scenarios, and simulation commands.
 
+NBA player fixtures include average stats for local testing.
+
 ## Hosted database maintenance
 
 Follow the [hosted guide](hosted/README.md) to configure credentials, select the

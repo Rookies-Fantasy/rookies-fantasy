@@ -14,7 +14,6 @@
     "hosted:headshots:export": "node hosted/exportHeadshotsFromFirestore.js",
     "hosted:headshots:import": "node hosted/importHeadshotsToFirestore.js",
     "hosted:backfill:player-names": "node hosted/addLowercaseNameFields.js",
-    "hosted:backfill:player-averages": "node hosted/migrateAverages.js",
     "hosted:backfill:team-records": "node hosted/migrateTeamRecords.js",
     "seed": "tsx emulator/index.ts",
     "seed:dev-user": "cross-env USER_EMAIL=dev@test.com USER_PASSWORD=password123 tsx emulator/index.ts user",

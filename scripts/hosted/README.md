@@ -37,6 +37,10 @@ Credentials and `.env*` files are ignored by Git.
 rerunning them can add duplicates. Headshot commands use
 `scripts/hosted/data/nbaPlayerHeadshots.json`.
 
+The daily `updateDailyPlayerData` backend job refreshes `nbaPlayers.averageStats`
+for existing players with a game log for the processed date. `hosted:players`
+imports profiles only.
+
 ## Backfills
 
 Run these when the target database needs the corresponding fields populated.
@@ -44,5 +48,4 @@ Run these when the target database needs the corresponding fields populated.
 | Command                           | Action                                                                |
 | --------------------------------- | --------------------------------------------------------------------- |
 | `hosted:backfill:player-names`    | Recompute lowercase player search fields.                             |
-| `hosted:backfill:player-averages` | Copy `nbaPlayerAverages` records into players missing `averageStats`. |
 | `hosted:backfill:team-records`    | Add zeroed win/loss/draw records to teams missing a record.           |
