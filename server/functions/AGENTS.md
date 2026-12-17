@@ -2,17 +2,39 @@
 
 ## Scope and Stack
 
-This guide applies to `server/functions/`. The backend uses TypeScript, Node 22, Firebase Admin, and the Firebase Functions v1 API. BallDontLie (`@balldontlie/sdk`) supplies NBA data.
+This guide applies to `server/functions/`. The backend uses TypeScript, Node 22, Firebase Admin, and the Firebase Functions v1 API (`firebase-functions/v1`). Don't migrate to v2 as part of other work. BallDontLie (`@balldontlie/sdk` and raw `fetch`) supplies NBA data.
 
 Read `../../ARCHITECTURE.md` when changing shared data models, matchup behavior, lineup snapshots, or scoring. That document holds the contracts shared with the client.
 
-## Code Layout
+## Source Structure
 
-- `src/index.ts` — Firebase function exports, request handlers, queue processing, and scheduled jobs.
-- `src/matchups/completeMatchup.ts` — matchup completion and record updates.
-- `src/leagues/types.ts` and `src/leagues/validation.ts` — league types, input validation, eligibility, and roster/balance helpers.
-- `src/users/deleteUserData.ts` — deleted-user cleanup and anonymization.
-- `../firebase.json` and `../firestore.rules` — Firebase configuration and Firestore rules.
+Code is organized by feature. `src/index.ts` only re-exports deployed functions.
+
+```
+src/
+  index.ts      # re-exports only — no logic
+  leagues/      # leagues: createLeague, joinLeague, updateLeague, getLeagueStandings (+ input validation)
+  players/      # NBA player data: getLiveData, updateDailyPlayerData (+ its fetch and write steps)
+  matchups/     # weekly matchups: weeklyMatchupReset, getEarliestGameStartTime (lineup lock),
+                #   createWeeklyMatchup, snapshotDailyLineups, completeMatchup
+  ranked/       # ranked-mode matchmaking: processQueue
+  users/        # auth triggers: createUserInDatabase, deleteUserData (+ cleanUpDeletedUser)
+  scoring/      # fantasy points, augments, lineup snapshots — pure logic, no Firebase imports
+  shared/       # admin init, BallDontLie client, date and batch helpers, cross-feature types
+```
+
+`../firebase.json` and `../firestore.rules` hold the Firebase configuration and Firestore rules.
+
+## Where Things Go
+
+- **New deployed function**: its own file named after the export (e.g. `matchups/weeklyMatchupReset.ts`), in the folder of the feature it serves, then add one `export { name } from "./folder/name";` line to `index.ts`
+- **New feature** (like `leagues/`): a new top-level folder, not a subfolder of an existing one
+- **Helpers used by one feature**: in that feature's folder. Move to `shared/` only once a second feature needs them
+- **Types**: in the owning feature's `types.ts`; only types used across features go in `shared/types.ts`
+- **Scoring logic**: in `scoring/`, which must stay free of `firebase-admin` / `firebase-functions` imports so it can be tested without the emulator
+- **Firestore access**: import `admin` from `shared/admin` (it calls `initializeApp()`), never from `firebase-admin` directly. Import `FieldValue` from `shared/admin` too, not `admin.firestore.FieldValue`, which is undefined in the Functions emulator
+- **Code imported by `scripts/`**: `matchups/completeMatchup.ts` is also run by the emulator seed scripts, so it takes `db` as a parameter and must not import `shared/admin`
+- **BallDontLie calls**: use `api` / `fetchAllPagesFromUrl` from `shared/balldontlie`. Only import the SDK there, so functions that don't need it don't load it on cold start
 
 ## Commands
 
@@ -36,6 +58,13 @@ For the full local workflow with seeded Firebase data and Expo, use `npm run dev
 - `weeklyMatchupReset` — completes active matchups, computes final scores, updates records, and resets user queue state.
 - `getLiveData` — returns live game data for selected player IDs.
 - `getEarliestGameStartTime` — supports lineup lock timing.
+
+## Rules
+
+- **Export names are deployed function names.** Renaming an export (or removing it from `index.ts`) makes the next deploy create a new function and delete the old one. Moving code between files is safe as long as the export name stays the same
+- Secrets (e.g. `BALLDONTLIE_API_KEY`) are declared per function with `.runWith({ secrets: [...] })` and read from `process.env`
+- League-wide reads of team docs (e.g. standings) go through an admin Cloud Function. Team docs are private per user, so the client can't fan out over them
+- New code avoids `any`: define explicit shapes at data boundaries (BallDontLie responses, Firestore docs)
 
 ## Working Conventions
 
