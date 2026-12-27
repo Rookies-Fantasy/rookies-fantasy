@@ -33,8 +33,8 @@ src/
 - **Types**: in the owning feature's `types.ts`; only types used across features go in `shared/types.ts`
 - **Scoring logic**: in `scoring/`, which must stay free of `firebase-admin` / `firebase-functions` imports so it can be tested without the emulator
 - **Firestore access**: import `admin` from `shared/admin` (it calls `initializeApp()`), never from `firebase-admin` directly. Import `FieldValue` from `shared/admin` too, not `admin.firestore.FieldValue`, which is undefined in the Functions emulator
-- **Code imported by `scripts/`**: `matchups/completeMatchup.ts` is also run by the emulator seed scripts, so it takes `db` as a parameter and must not import `shared/admin`
-- **BallDontLie calls**: use `api` / `fetchAllPagesFromUrl` from `shared/balldontlie`. Only import the SDK there, so functions that don't need it don't load it on cold start
+- **Code loaded by `scripts/`**: the scripts initialize Firebase themselves, so any server file they import, directly or indirectly, takes `db` as a parameter and imports `FieldValue` from `firebase-admin/firestore`, not `shared/admin`. Today that's `matchups/completeMatchup.ts` and `users/cleanUpDeletedUser.ts`
+- **BallDontLie calls**: use `api` / `fetchAllPagesFromUrl` from `shared/balldontlie`, the only file that imports the SDK
 
 ## Commands
 
