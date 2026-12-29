@@ -8,7 +8,10 @@ import { useState, useEffect, ReactNode } from "react";
 import StartupError from "./StartupError";
 import { MatchupController } from "@/controllers/matchupController";
 import { UserController } from "@/controllers/userController";
-import { validateEmulatorSession } from "@/firebase/session";
+import {
+  signOutDeadCloudSession,
+  validateEmulatorSession,
+} from "@/firebase/session";
 import { useAppDispatch } from "@/state/hooks";
 import { clearCurrentLeague } from "@/state/slices/leagueSlice";
 import { setMatchup, clearMatchup } from "@/state/slices/matchupSlice";
@@ -74,6 +77,10 @@ const AuthListener = ({ children }: AuthListenerProps) => {
         }
         return;
       }
+
+      signOutDeadCloudSession(user).catch((error: CaughtError) => {
+        console.error("Error signing out dead session:", error);
+      });
 
       try {
         const userData = await UserController.getUser(user.uid);

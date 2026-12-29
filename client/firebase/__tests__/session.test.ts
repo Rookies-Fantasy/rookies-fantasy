@@ -1,10 +1,17 @@
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
-import { FirebaseAuthTypes, getIdToken } from "@react-native-firebase/auth";
+import {
+  FirebaseAuthTypes,
+  getAuth,
+  getIdToken,
+  signOut,
+} from "@react-native-firebase/auth";
 import { getBackendMode } from "../config";
-import { validateEmulatorSession } from "../session";
+import { signOutDeadCloudSession, validateEmulatorSession } from "../session";
 
 jest.mock("@react-native-firebase/auth", () => ({
+  getAuth: jest.fn(),
   getIdToken: jest.fn(),
+  signOut: jest.fn(),
 }));
 
 jest.mock("../config", () => ({
@@ -12,6 +19,8 @@ jest.mock("../config", () => ({
 }));
 
 const mockedGetIdToken = jest.mocked(getIdToken);
+const mockedGetAuth = jest.mocked(getAuth);
+const mockedSignOut = jest.mocked(signOut);
 const mockedGetBackendMode = jest.mocked(getBackendMode);
 
 const user = { uid: "user-1" } as FirebaseAuthTypes.User;
@@ -71,5 +80,86 @@ describe("validateEmulatorSession", () => {
     mockedGetIdToken.mockRejectedValue(error);
 
     await expect(validateEmulatorSession(user)).rejects.toBe(error);
+  });
+});
+
+describe("signOutDeadCloudSession", () => {
+  const authWithUser = (
+    currentUser: FirebaseAuthTypes.User | null,
+  ): FirebaseAuthTypes.Module => ({ currentUser }) as FirebaseAuthTypes.Module;
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockedGetBackendMode.mockReturnValue("cloud");
+    mockedGetIdToken.mockResolvedValue("token");
+    mockedGetAuth.mockReturnValue(authWithUser(user));
+    mockedSignOut.mockResolvedValue();
+  });
+
+  it("skips the check in emulator mode", async () => {
+    mockedGetBackendMode.mockReturnValue("emulator");
+
+    await signOutDeadCloudSession(user);
+
+    expect(mockedGetIdToken).not.toHaveBeenCalled();
+  });
+
+  it("keeps a session whose token refreshes", async () => {
+    await signOutDeadCloudSession(user);
+
+    expect(mockedGetIdToken).toHaveBeenCalledWith(user, true);
+    expect(mockedSignOut).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    "auth/user-not-found",
+    "auth/user-disabled",
+    "auth/user-token-expired",
+    "auth/invalid-user-token",
+  ])("signs out on %s", async (code) => {
+    mockedGetIdToken.mockRejectedValue(authError(code));
+
+    await signOutDeadCloudSession(user);
+
+    expect(mockedSignOut).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    "auth/network-request-failed",
+    "auth/internal-error",
+    "auth/too-many-requests",
+  ])("keeps the session on %s", async (code) => {
+    mockedGetIdToken.mockRejectedValue(authError(code));
+
+    await signOutDeadCloudSession(user);
+
+    expect(mockedSignOut).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["nobody is signed in", null],
+    ["another user signed in", { uid: "user-2" } as FirebaseAuthTypes.User],
+  ])("does not sign out when %s by then", async (_label, currentUser) => {
+    mockedGetIdToken.mockRejectedValue(authError("auth/user-disabled"));
+    mockedGetAuth.mockReturnValue(authWithUser(currentUser));
+
+    await signOutDeadCloudSession(user);
+
+    expect(mockedSignOut).not.toHaveBeenCalled();
+  });
+
+  it("ignores the SDK having signed out first", async () => {
+    mockedGetIdToken.mockRejectedValue(authError("auth/user-disabled"));
+    mockedSignOut.mockRejectedValue(authError("auth/no-current-user"));
+
+    await expect(signOutDeadCloudSession(user)).resolves.not.toThrow();
+  });
+
+  it("rethrows any other sign-out failure", async () => {
+    const error = authError("auth/internal-error");
+    mockedGetIdToken.mockRejectedValue(authError("auth/user-disabled"));
+    mockedSignOut.mockRejectedValue(error);
+
+    await expect(signOutDeadCloudSession(user)).rejects.toBe(error);
   });
 });
